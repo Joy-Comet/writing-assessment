@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Handwriting Recognition</title>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@2.1.1/dist/tesseract.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; }
+        .container { max-width: 600px; margin: auto; text-align: center; }
+        #imageUpload { display: none; }
+        #progress { display: none; }
+        #result { margin-top: 20px; }
+        #error { color: red; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Handwriting Recognition with Tesseract.js</h1>
+        <input type="file" id="imageInput" accept="image/heic,image/jpeg" />
+        <button id="processButton">Process Image</button>
+        <progress id="progress" value="0" max="100"></progress>
+        <div id="result"></div>
+        <div id="error"></div>
+    </div>
+
+    <script>
+        const imageInput = document.getElementById('imageInput');
+        const processButton = document.getElementById('processButton');
+        const progressElement = document.getElementById('progress');
+        const resultElement = document.getElementById('result');
+        const errorElement = document.getElementById('error');
+
+        processButton.addEventListener('click', async () => {
+            errorElement.textContent = ''; // Clear previous errors
+            resultElement.textContent = ''; // Clear previous results
+
+            if (imageInput.files.length === 0) {
+                errorElement.textContent = 'Please upload an image first.';
+                return;
+            }
+
+            const file = imageInput.files[0];
+            const fileType = file.type;
+            let imageUrl;
+
+            // HEIC to JPEG conversion (using a mock function for demonstration)
+            if (fileType === 'image/heic') {
+                imageUrl = await heicToJpeg(file);
+            } else if (fileType === 'image/jpeg') {
+                imageUrl = URL.createObjectURL(file);
+            } else {
+                errorElement.textContent = 'Unsupported file type. Please upload a HEIC or JPEG image.';
+                return;
+            }
+
+            progressElement.style.display = 'block';
+            progressElement.value = 0;
+
+            try {
+                const { data: { text }, progress } = await Tesseract.recognize(
+                    imageUrl,
+                    'eng',
+                    { logger: info => {
+                        progressElement.value = info.progress * 100;
+                    }}
+                );
+                resultElement.textContent = text;
+            } catch (err) {
+                errorElement.textContent = 'Recognition failed: ' + err.message;
+            } finally {
+                progressElement.style.display = 'none';
+                URL.revokeObjectURL(imageUrl);
+            }
+        });
+
+        async function heicToJpeg(file) {
+            // Mock function to simulate HEIC to JPEG conversion
+            // In a real implementation, integrate a HEIC conversion library
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    const blob = new Blob([event.target.result], { type: 'image/jpeg' });
+                    resolve(URL.createObjectURL(blob));
+                };
+                reader.onerror = () => reject('Conversion failed.');
+                reader.readAsArrayBuffer(file);
+            });
+        }
+    </script>
+</body>
+</html>
